@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Freight Queue</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #1a1a1a;
+    --surface: #242424;
+    --border: #333;
+    --yellow: #f5c518;
+    --yellow-dim: #8a6e0d;
+    --red: #e05252;
+    --green: #4caf7d;
+    --text: #e8e8e8;
+    --muted: #888;
+    --font-mono: 'Courier New', monospace;
+    --font: system-ui, -apple-system, sans-serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    min-height: 100vh;
+    padding: 16px;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  header h1 {
+    font-size: 13px;
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+  }
+
+  #shift-timer {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  /* BIG SEND CARD */
+  #send-card {
+    background: var(--yellow);
+    border-radius: 8px;
+    padding: 28px 24px;
+    margin-bottom: 20px;
+    text-align: center;
+  }
+
+  #send-label {
+    font-size: 11px;
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+    color: #1a1a1a;
+    margin-bottom: 6px;
+  }
+
+  #send-floor {
+    font-size: 64px;
+    font-weight: 900;
+    color: #1a1a1a;
+    line-height: 1;
+    font-family: var(--font-mono);
+  }
+
+  #send-reason {
+    font-size: 12px;
+    color: #1a1a1a;
+    margin-top: 8px;
+    opacity: 0.7;
+  }
+
+  #urgent-banner {
+    display: none;
+    background: var(--red);
+    border-radius: 6px;
+    padding: 10px 16px;
+    margin-bottom: 16px;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: center;
+    animation: pulse 1s ease-in-out infinite alternate;
+  }
+
+  @keyframes pulse {
+    from { opacity: 1; }
+    to { opacity: 0.7; }
+  }
+
+  /* QUEUE TABLE */
+  .section-label {
+    font-size: 11px;
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+
+  #queue-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 24px;
+  }
+
+  #queue-table th {
+    font-size: 10px;
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    text-align: left;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  #queue-table td {
+    padding: 10px 8px;
+    font-size: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  #queue-table tr.top-floor td {
+    color: var(--yellow);
+    font-weight: 700;
+  }
+
+  #queue-table tr.urgent-row td {
+    color: var(--red);
+  }
+
+  .rank-badge {
+    display: inline-block;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--border);
+    font-size: 11px;
+    font-family: var(--font-mono);
+    text-align: center;
+    line-height: 22px;
+    color: var(--muted);
+  }
+
+  .rank-badge.first {
+    background: var(--yellow);
+    color: #1a1a1a;
+  }
+
+  /* FORMS */
+  .forms-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+
+  .form-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+  }
+
+  .form-card h3 {
+    font-size: 11px;
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+
+  .form-card select,
+  .form-card input[type="number"] {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text);
+    font-size: 14px;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+    appearance: none;
+  }
+
+  .form-card button {
+    width: 100%;
+    padding: 10px;
+    border: none;
+    border-radius: 4px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  .btn-count { background: var(--yellow); color: #1a1a1a; }
+  .btn-urgent { background: var(--red); color: #fff; }
+
+  /* LOG */
+  #log {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 20px;
+  }
+
+  #log-entries {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--muted);
+    max-height: 120px;
+    overflow-y: auto;
+    line-height: 1.8;
+  }
+
+  #reset-btn {
+    width: 100%;
+    padding: 12px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--muted);
+    font-size: 12px;
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+  }
+
+  #reset-btn:hover { border-color: var(--red); color: var(--red); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Freight Queue // Operator View</h1>
+  <span id="shift-timer">Shift active</span>
+</header>
+
+<div id="urgent-banner">⚠ URGENT REQUEST — Queue recalculated</div>
+
+<div id="send-card">
+  <div id="send-label">Send elevator to</div>
+  <div id="send-floor">—</div>
+  <div id="send-reason">No data yet. Enter pallet counts below.</div>
+</div>
+
+<p class="section-label">Current Queue</p>
+<table id="queue-table">
+  <thead>
+    <tr>
+      <th>Priority</th>
+      <th>Floor</th>
+      <th>Pallets</th>
+      <th>Wait</th>
+      <th>Status</th>
+    </tr>
+  </thead>
+  <tbody id="queue-body">
+    <tr><td colspan="5" style="color:var(--muted);font-size:13px;padding:16px 8px;">No floors have submitted counts yet.</td></tr>
+  </tbody>
+</table>
+
+<div class="forms-grid">
+  <div class="form-card">
+    <h3>Hourly Count</h3>
+    <select id="count-floor">
+      <option value="">Floor</option>
+      <option value="2">Floor 2</option>
+      <option value="3">Floor 3</option>
+      <option value="4">Floor 4</option>
+    </select>
+    <input type="number" id="count-pallets" placeholder="e.g. -2, 0, 14" min="-36" max="999">
+    <button class="btn-count" onclick="submitCount()">Submit Count</button>
+  </div>
+
+  <div class="form-card">
+    <h3>Urgent Request</h3>
+    <select id="urgent-floor">
+      <option value="">Floor</option>
+      <option value="2">Floor 2</option>
+      <option value="3">Floor 3</option>
+      <option value="4">Floor 4</option>
+    </select>
+    <input type="number" id="urgent-pallets" placeholder="e.g. -5, 0, 8" min="-36" max="999">
+    <button class="btn-urgent" onclick="submitUrgent()">🚨 Alert Operator</button>
+  </div>
+</div>
+
+<div id="log">
+  <p class="section-label" style="margin-bottom:8px;">Shift Log</p>
+  <div id="log-entries">Shift started. Awaiting input.</div>
+</div>
+
+<button id="reset-btn" onclick="resetShift()">Reset Shift</button>
+
+<script>
+  // State
+  let floors = {
+    2: { pallets: 0, lastServed: null, urgent: false, submitted: false },
+    3: { pallets: 0, lastServed: null, urgent: false, submitted: false },
+    4: { pallets: 0, lastServed: null, urgent: false, submitted: false }
+  };
+
+  let shiftStart = Date.now();
+  let logEntries = [];
+
+  function ts() {
+    const d = new Date();
+    return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function addLog(msg) {
+    logEntries.unshift(`[${ts()}] ${msg}`);
+    document.getElementById('log-entries').innerHTML = logEntries.slice(0, 30).join('<br>');
+  }
+
+  function submitCount() {
+    const floor = parseInt(document.getElementById('count-floor').value);
+    const pallets = parseInt(document.getElementById('count-pallets').value);
+    if (!floor || isNaN(pallets)) { alert('Select a floor and enter a valid count.'); return; }
+    floors[floor].pallets = pallets;
+    floors[floor].submitted = true;
+    document.getElementById('count-floor').value = '';
+    document.getElementById('count-pallets').value = '';
+    addLog(`Floor ${floor} submitted ${pallets} pallets`);
+    recalculate(false);
+  }
+
+  function submitUrgent() {
+    const floor = parseInt(document.getElementById('urgent-floor').value);
+    const pallets = parseInt(document.getElementById('urgent-pallets').value);
+    if (!floor || isNaN(pallets)) { alert('Select a floor and enter urgent pallet count.'); return; }
+    floors[floor].pallets = Math.max(floors[floor].pallets, pallets);
+    floors[floor].urgent = true;
+    floors[floor].submitted = true;
+    document.getElementById('urgent-floor').value = '';
+    document.getElementById('urgent-pallets').value = '';
+    addLog(`⚠ URGENT — Floor ${floor} needs ${pallets} pallets moved`);
+
+    const banner = document.getElementById('urgent-banner');
+    banner.style.display = 'block';
+    setTimeout(() => { banner.style.display = 'none'; }, 5000);
+
+    recalculate(true);
+  }
+
+  function recalculate(isUrgent) {
+    const activeFloors = Object.entries(floors)
+      .filter(([, f]) => f.submitted)
+      .map(([num, f]) => {
+        return { floor: parseInt(num), ...f };
+      })
+      .sort((a, b) => {
+        if (a.urgent !== b.urgent) return a.urgent ? -1 : 1;
+        return a.pallets - b.pallets; // lowest pallets = highest priority
+      });
+
+    if (activeFloors.length === 0) {
+      document.getElementById('send-floor').textContent = '—';
+      document.getElementById('send-reason').textContent = 'No data yet. Enter pallet counts below.';
+      document.getElementById('queue-body').innerHTML =
+        '<tr><td colspan="5" style="color:var(--muted);font-size:13px;padding:16px 8px;">No floors have submitted counts yet.</td></tr>';
+      return;
+    }
+
+    const top = activeFloors[0];
+    document.getElementById('send-floor').textContent = `Floor ${top.floor}`;
+
+    let reason = '';
+    if (top.urgent) reason = 'Urgent request — bumped to front';
+    else if (top.pallets === Math.min(...activeFloors.map(f => f.pallets))) reason = `Fewest pallets (${top.pallets}) — needs relief first`;
+    else reason = `Lowest load + ${Math.round((Date.now() - (top.lastServed || Date.now())) / 60000)}m wait`;
+    document.getElementById('send-reason').textContent = reason;
+
+    // Build queue rows
+    const tbody = document.getElementById('queue-body');
+    tbody.innerHTML = activeFloors.map((f, i) => {
+      const waitMins = f.lastServed ? Math.round((Date.now() - f.lastServed) / 60000) + 'm' : 'New';
+      const status = f.urgent ? '🚨 Urgent' : f.pallets > 0 ? 'Waiting' : 'Low';
+      const rowClass = i === 0 ? 'top-floor' : f.urgent ? 'urgent-row' : '';
+      const badge = i === 0
+        ? '<span class="rank-badge first">1</span>'
+        : `<span class="rank-badge">${i + 1}</span>`;
+      return `<tr class="${rowClass}">
+        <td>${badge}</td>
+        <td>Floor ${f.floor}</td>
+        <td>${f.pallets}</td>
+        <td>${waitMins}</td>
+        <td>${status}</td>
+      </tr>`;
+    }).join('');
+
+    if (isUrgent) addLog(`Queue recalculated → Send to Floor ${top.floor}`);
+    else addLog(`Queue updated → Send to Floor ${top.floor}`);
+  }
+
+  function resetShift() {
+    if (!confirm('Reset shift? All pallet counts and logs will be cleared.')) return;
+    floors = {
+      2: { pallets: 0, lastServed: null, urgent: false, submitted: false },
+      3: { pallets: 0, lastServed: null, urgent: false, submitted: false },
+      4: { pallets: 0, lastServed: null, urgent: false, submitted: false }
+    };
+    logEntries = [];
+    shiftStart = Date.now();
+    addLog('Shift reset. Awaiting input.');
+    recalculate(false);
+  }
+
+  // Shift timer
+  setInterval(() => {
+    const elapsed = Math.floor((Date.now() - shiftStart) / 60000);
+    const h = Math.floor(elapsed / 60);
+    const m = elapsed % 60;
+    document.getElementById('shift-timer').textContent =
+      h > 0 ? `${h}h ${m}m into shift` : `${m}m into shift`;
+  }, 30000);
+</script>
+</body>
+</html>
